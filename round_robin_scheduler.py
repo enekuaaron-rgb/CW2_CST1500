@@ -1,6 +1,6 @@
-import threading
-import tkinter as tk
-from tkinter import ttk, messagebox
+import streamlit as st
+import pandas as pd
+
 
 def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
     n = len(processes)
@@ -16,7 +16,6 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
     current_time = 0
     completed_processes = 0
 
-    
     order = sorted(range(n), key=lambda i: (arrival_times[i], i))
 
     # Start with all processes that arrive at time 0
@@ -25,7 +24,6 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
             ready_queue.append(i)
             added_to_queue[i] = True
 
-    
     while completed_processes < n:
         if not ready_queue:
             future_arrivals = [arrival_times[i] for i in range(n)
@@ -37,17 +35,14 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
                         ready_queue.append(i)
                         added_to_queue[i] = True
             else:
-                
                 break
             continue
 
         current_process = ready_queue.pop(0)
 
-        
         time_slice = min(quantum, remaining_burst[current_process])
         current_time += time_slice
         remaining_burst[current_process] -= time_slice
-
 
         for i in order:
             if not added_to_queue[i] and arrival_times[i] <= current_time:
@@ -85,232 +80,149 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
     return results, avg_waiting, avg_turnaround
 
 
-class RoundRobinApp:
+def validate_inputs(quantum_text, rows):
+    """Validate the raw string inputs coming from the Streamlit widgets.
+    Mirrors the validation logic from the original Tkinter app."""
 
+    quantum_text = quantum_text.strip()
+    if not quantum_text:
+        raise ValueError("Time Quantum cannot be empty.")
+    try:
+        quantum = int(quantum_text)
+    except ValueError:
+        raise ValueError("Time Quantum must be a whole number.")
+    if quantum <= 0:
+        raise ValueError("Time Quantum must be greater than zero.")
 
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Round Robin CPU Scheduler ")
-        self.root.geometry("650x520")
-        self.root.resizable(False, False)
+    processes = []
+    arrival_times = []
+    burst_times = []
 
-        self.num_processes = 4
-        self.entry_rows = []  
-        self.build_widgets()
+    for index, (burst_text, arrival_text) in enumerate(rows, start=1):
+        burst_text = str(burst_text).strip()
+        arrival_text = str(arrival_text).strip()
 
+        if not burst_text or not arrival_text:
+            raise ValueError(f"Process {index}: Burst Time and Arrival Time "
+                              f"cannot be left empty.")
 
-    def build_widgets(self):
-
-        title = tk.Label(self.root, text="Round Robin CPU Scheduling",
-                          font=("Arial", 16, "bold"))
-        title.pack(pady=10)
-
-    
-        top_frame = tk.Frame(self.root)
-        top_frame.pack(pady=5)
-
-        tk.Label(top_frame, text="Number of Processes:").grid(row=0, column=0, padx=5)
-        self.num_proc_entry = tk.Entry(top_frame, width=5)
-        self.num_proc_entry.insert(0, str(self.num_processes))
-        self.num_proc_entry.grid(row=0, column=1, padx=5)
-
-        tk.Button(top_frame, text="Set", command=self.rebuild_process_table
-                  ).grid(row=0, column=2, padx=5)
-
-        tk.Label(top_frame, text="Time Quantum:").grid(row=0, column=3, padx=(20, 5))
-        self.quantum_entry = tk.Entry(top_frame, width=5)
-        self.quantum_entry.insert(0, "2")  # default quantum per brief
-        self.quantum_entry.grid(row=0, column=4, padx=5)
-
-    
-        self.table_frame = tk.Frame(self.root)
-        self.table_frame.pack(pady=10)
-
-        self.rebuild_process_table()
-
-    
-        self.run_button = tk.Button(self.root, text="Run Scheduling",
-                                     bg="#4CAF50", fg="white",
-                                     font=("Arial", 11, "bold"),
-                                     command=self.on_run_clicked)
-        self.run_button.pack(pady=10)
-
-    
-        self.status_label = tk.Label(self.root, text="", fg="blue")
-        self.status_label.pack()
-
-        columns = ("process", "arrival", "burst", "completion", "turnaround", "waiting")
-        headings = ("Process", "Arrival", "Burst", "Completion", "Turnaround", "Waiting")
-
-        self.tree = ttk.Treeview(self.root, columns=columns, show="headings", height=8)
-        for col, head in zip(columns, headings):
-            self.tree.heading(col, text=head)
-            self.tree.column(col, width=90, anchor="center")
-        self.tree.pack(pady=10)
-
-        self.averages_label = tk.Label(self.root, text="", font=("Arial", 10, "bold"))
-        self.averages_label.pack(pady=5)
-
-
-    def rebuild_process_table(self):
-        
         try:
-            n = int(self.num_proc_entry.get())
-            if n <= 0:
-                raise ValueError("Number of processes must be positive.")
-            if n > 10:
-                raise ValueError("Please enter 10 processes or less.")
-        except ValueError as e:
-            messagebox.showerror("Invalid Input",
-                                  f"Please enter a valid whole number of processes.\n({e})")
-            return
-
-        self.num_processes = n
-
-        for widget in self.table_frame.winfo_children():
-            widget.destroy()
-        self.entry_rows = []
-
-        # Column headings for the inputing the  table
-        tk.Label(self.table_frame, text="Process").grid(row=0, column=0, padx=8)
-        tk.Label(self.table_frame, text="Burst Time").grid(row=0, column=1, padx=8)
-        tk.Label(self.table_frame, text="Arrival Time").grid(row=0, column=2, padx=8)
-
-        
-        default_bursts = [5, 3, 7, 2]
-
-        for i in range(n):
-            tk.Label(self.table_frame, text=f"P{i + 1}").grid(row=i + 1, column=0)
-
-            burst_entry = tk.Entry(self.table_frame, width=8)
-            if i < len(default_bursts):
-                burst_entry.insert(0, str(default_bursts[i]))
-            burst_entry.grid(row=i + 1, column=1, padx=5, pady=2)
-
-            arrival_entry = tk.Entry(self.table_frame, width=8)
-            arrival_entry.insert(0, "0")  # default arrival time = 0, per brief
-            arrival_entry.grid(row=i + 1, column=2, padx=5, pady=2)
-
-            self.entry_rows.append((burst_entry, arrival_entry))
-
-   
-    def validate_inputs(self):
-       
-        quantum_text = self.quantum_entry.get().strip()
-        if not quantum_text:
-            raise ValueError("Time Quantum cannot be empty.")
-        try:
-            quantum = int(quantum_text)
+            burst = int(burst_text)
         except ValueError:
-            raise ValueError("Time Quantum must be a whole number.")
-        if quantum <= 0:
-            raise ValueError("Time Quantum must be greater than zero.")
+            raise ValueError(f"Process {index}: Burst Time must be a whole number.")
 
-        processes = []
-        arrival_times = []
-        burst_times = []
-
-    
-        for index, (burst_entry, arrival_entry) in enumerate(self.entry_rows, start=1):
-            burst_text = burst_entry.get().strip()
-            arrival_text = arrival_entry.get().strip()
-
-            if not burst_text or not arrival_text:
-                raise ValueError(f"Process {index}: Burst Time and Arrival Time "
-                                  f"cannot be left empty.")
-
-            try:
-                burst = int(burst_text)
-            except ValueError:
-                raise ValueError(f"Process {index}: Burst Time must be a whole number.")
-
-            try:
-                arrival = int(arrival_text)
-            except ValueError:
-                raise ValueError(f"Process {index}: Arrival Time must be a whole number.")
-
-            if burst <= 0:
-                raise ValueError(f"Process {index}: Burst Time must be greater than zero.")
-            if arrival < 0:
-                raise ValueError(f"Process {index}: Arrival Time cannot be negative.")
-
-            processes.append(index)
-            arrival_times.append(arrival)
-            burst_times.append(burst)
-
-        return processes, arrival_times, burst_times, quantum
-
-    
-    def on_run_clicked(self):
-       
         try:
-            processes, arrival_times, burst_times, quantum = self.validate_inputs()
+            arrival = int(arrival_text)
+        except ValueError:
+            raise ValueError(f"Process {index}: Arrival Time must be a whole number.")
+
+        if burst <= 0:
+            raise ValueError(f"Process {index}: Burst Time must be greater than zero.")
+        if arrival < 0:
+            raise ValueError(f"Process {index}: Arrival Time cannot be negative.")
+
+        processes.append(index)
+        arrival_times.append(arrival)
+        burst_times.append(burst)
+
+    return processes, arrival_times, burst_times, quantum
+
+
+def main():
+    st.set_page_config(page_title="Round Robin CPU Scheduler", layout="centered")
+
+    st.title("Round Robin CPU Scheduling")
+
+    # --- Top controls: number of processes + quantum ---
+    top_col1, top_col2, top_col3 = st.columns([2, 1, 2])
+
+    with top_col1:
+        num_processes = st.number_input(
+            "Number of Processes:", min_value=1, max_value=10,
+            value=st.session_state.get("num_processes", 4), step=1,
+            key="num_proc_input"
+        )
+
+    with top_col3:
+        quantum_text = st.text_input("Time Quantum:", value="2", key="quantum_input")
+
+    st.session_state["num_processes"] = num_processes
+
+    st.divider()
+
+    # --- Process input table ---
+    default_bursts = [5, 3, 7, 2]
+
+    st.subheader("Process Details")
+    header_cols = st.columns([1, 1, 1])
+    header_cols[0].markdown("**Process**")
+    header_cols[1].markdown("**Burst Time**")
+    header_cols[2].markdown("**Arrival Time**")
+
+    rows = []
+    for i in range(int(num_processes)):
+        row_cols = st.columns([1, 1, 1])
+        row_cols[0].markdown(f"P{i + 1}")
+
+        default_burst = str(default_bursts[i]) if i < len(default_bursts) else ""
+        burst_val = row_cols[1].text_input(
+            f"Burst Time P{i + 1}", value=default_burst,
+            key=f"burst_{i}", label_visibility="collapsed"
+        )
+        arrival_val = row_cols[2].text_input(
+            f"Arrival Time P{i + 1}", value="0",
+            key=f"arrival_{i}", label_visibility="collapsed"
+        )
+        rows.append((burst_val, arrival_val))
+
+    st.divider()
+
+    # --- Run button ---
+    run_clicked = st.button("Run Scheduling", type="primary")
+
+    status_placeholder = st.empty()
+    results_placeholder = st.empty()
+    averages_placeholder = st.empty()
+
+    if run_clicked:
+        try:
+            processes, arrival_times, burst_times, quantum = validate_inputs(
+                quantum_text, rows
+            )
         except ValueError as e:
-            
-            messagebox.showerror("Invalid Input", str(e))
+            status_placeholder.error(str(e))
             return
 
-    
-        self.run_button.config(state="disabled")
-        self.status_label.config(text="Calculating Round Robin schedule")
+        status_placeholder.info("Calculating Round Robin schedule...")
 
-       
-        for row in self.tree.get_children():
-            self.tree.delete(row)
-        self.averages_label.config(text="")
-
-        
-        worker_thread = threading.Thread(
-            target=self.run_scheduling_thread,
-            args=(processes, arrival_times, burst_times, quantum),
-            daemon=True  # thread closes automatically if the app is closed
-        )
-        worker_thread.start()
-
-    
-    def run_scheduling_thread(self, processes, arrival_times, burst_times, quantum):
-       
         try:
             results, avg_waiting, avg_turnaround = round_robin_scheduling(
                 processes, arrival_times, burst_times, quantum
             )
-           
-            self.root.after(0, self.display_results, results, avg_waiting, avg_turnaround)
-
         except Exception as e:
-           
-            self.root.after(0, self.display_error, str(e))
+            status_placeholder.error(f"An error occurred: {e}")
+            return
 
-    
-    def display_results(self, results, avg_waiting, avg_turnaround):
-        """Updates the GUI with the calculated results (runs on main thread)."""
-        for row in results:
-            self.tree.insert("", "end", values=(
-                row["process"], row["arrival"], row["burst"],
-                row["completion"], row["turnaround"], row["waiting"]
-            ))
+        df = pd.DataFrame(results)
+        df = df.rename(columns={
+            "process": "Process",
+            "arrival": "Arrival",
+            "burst": "Burst",
+            "completion": "Completion",
+            "turnaround": "Turnaround",
+            "waiting": "Waiting",
+        })
 
-        self.averages_label.config(
-            text=f"Average Waiting Time: {avg_waiting:.2f}    "
-                 f"Average Turnaround Time: {avg_turnaround:.2f}"
+        results_placeholder.dataframe(df, use_container_width=True, hide_index=True)
+
+        averages_placeholder.markdown(
+            f"**Average Waiting Time:** {avg_waiting:.2f}  &nbsp;&nbsp;&nbsp;"
+            f"**Average Turnaround Time:** {avg_turnaround:.2f}"
         )
-        self.status_label.config(text="Calculation complete.")
-        self.run_button.config(state="normal")
 
-   
-    def display_error(self, message):
-
-        self.status_label.config(text="An error occurred.")
-        self.run_button.config(state="normal")
-        messagebox.showerror("Calculation Error", message)
+        status_placeholder.success("Calculation complete.")
 
 
 if __name__ == "__main__":
-    try:
-        root = tk.Tk()
-        app = RoundRobinApp(root)
-        root.mainloop()
-    except Exception as main_error:
-        print(f"error occurred while starting the application: {main_error}")
-
+    main()
 
