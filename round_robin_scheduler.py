@@ -18,7 +18,7 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
 
     order = sorted(range(n), key=lambda i: (arrival_times[i], i))
 
-    # Start with all processes that arrive at time 0
+    # Start with all processes that arrive at 0
     for i in order:
         if arrival_times[i] <= current_time:
             ready_queue.append(i)
@@ -81,8 +81,6 @@ def round_robin_scheduling(processes, arrival_times, burst_times, quantum):
 
 
 def validate_inputs(quantum_text, rows):
-    """Validate the raw string inputs coming from the Streamlit widgets.
-    Mirrors the validation logic from the original Tkinter app."""
 
     quantum_text = quantum_text.strip()
     if not quantum_text:
@@ -133,7 +131,7 @@ def main():
 
     st.title("Round Robin CPU Scheduling")
 
-    # --- Top controls: number of processes + quantum ---
+    
     top_col1, top_col2, top_col3 = st.columns([2, 1, 2])
 
     with top_col1:
@@ -150,7 +148,7 @@ def main():
 
     st.divider()
 
-    # --- Process input table ---
+    
     default_bursts = [5, 3, 7, 2]
 
     st.subheader("Process Details")
@@ -177,7 +175,7 @@ def main():
 
     st.divider()
 
-    # --- Run button ---
+    
     run_clicked = st.button("Run Scheduling", type="primary")
 
     status_placeholder = st.empty()
